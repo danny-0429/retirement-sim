@@ -1,0 +1,711 @@
+<meta charset="utf-8">
+<title>斬殺線試算器</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@700;900&display=swap">
+
+<style>
+:root{
+  --ground:#E7ECF0; --surface:#F6F9FB; --raise:#FFFFFF;
+  --ink:#101E2A; --ink-2:#33485A; --muted:#5E7183;
+  --hair:#C6D2DB; --hair-2:#DDE5EB;
+  --safe:#22706A; --line:#9E6F14; --kill:#9B342C;
+  --safe-wash:#22706A14; --kill-wash:#9B342C14; --line-wash:#9E6F1422;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --ground:#0C141D; --surface:#131F2B; --raise:#1A2836;
+    --ink:#DCE5EC; --ink-2:#AEBECB; --muted:#7E93A3;
+    --hair:#2B3A49; --hair-2:#1F2C39;
+    --safe:#5FBDB1; --line:#D9A63F; --kill:#DE6A5E;
+    --safe-wash:#5FBDB11A; --kill-wash:#DE6A5E1A; --line-wash:#D9A63F1F;
+  }
+}
+:root[data-theme="dark"]{
+  --ground:#0C141D; --surface:#131F2B; --raise:#1A2836;
+  --ink:#DCE5EC; --ink-2:#AEBECB; --muted:#7E93A3;
+  --hair:#2B3A49; --hair-2:#1F2C39;
+  --safe:#5FBDB1; --line:#D9A63F; --kill:#DE6A5E;
+  --safe-wash:#5FBDB11A; --kill-wash:#DE6A5E1A; --line-wash:#D9A63F1F;
+}
+
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--ground); color:var(--ink);
+  font-family:"Noto Sans TC",-apple-system,"Microsoft JhengHei",sans-serif;
+  font-size:15px; line-height:1.7; -webkit-font-smoothing:antialiased;
+}
+.wrap{max-width:1180px; margin:0 auto; padding:26px 20px 70px}
+
+h1{font-family:"Noto Serif TC",serif; font-weight:900; font-size:clamp(27px,4vw,38px);
+   line-height:1.25; letter-spacing:.01em; margin:0}
+h2{font-family:"Noto Serif TC",serif; font-weight:700; font-size:16px; margin:0}
+p{margin:0}
+.eyebrow{font-family:"IBM Plex Mono",monospace; font-size:11px; font-weight:600;
+  letter-spacing:.16em; text-transform:uppercase; color:var(--muted)}
+.mono{font-family:"IBM Plex Mono",monospace; font-variant-numeric:tabular-nums}
+.hint{font-size:12.5px; line-height:1.65; color:var(--muted)}
+
+header{display:flex; flex-direction:column; gap:9px; padding-bottom:24px; margin-bottom:24px;
+  border-bottom:1px solid var(--hair)}
+header .tag{font-size:14px; color:var(--ink-2); max-width:46rem}
+
+.layout{display:grid; gap:22px; grid-template-columns:1fr}
+/* grid/flex 子項預設 min-width:auto，會被內容撐開軌道 -> 一律歸零 */
+.layout > *{min-width:0}
+.group,.gbody,.row,.res,.chartbox{min-width:0}
+@media(min-width:940px){ .layout{grid-template-columns:minmax(0,1fr) minmax(0,1.05fr); align-items:start} }
+
+/* ---------- controls ---------- */
+.group{background:var(--surface); border:1px solid var(--hair-2); margin-bottom:14px}
+.group > summary, .group > .ghead{
+  list-style:none; cursor:pointer; padding:13px 16px; min-width:0;
+  display:flex; align-items:center; justify-content:space-between; gap:10px;
+  border-bottom:1px solid transparent;
+}
+.group[open] > summary{border-bottom-color:var(--hair-2)}
+.group > summary::-webkit-details-marker{display:none}
+.group > summary::after{content:"＋"; font-family:"IBM Plex Mono",monospace; color:var(--muted); font-size:14px}
+.group[open] > summary::after{content:"−"}
+.group summary:focus-visible{outline:2px solid var(--line); outline-offset:-2px}
+.gbody{padding:16px; display:flex; flex-direction:column; gap:16px}
+
+.row{display:flex; flex-direction:column; gap:6px}
+.rowtop{display:flex; align-items:baseline; justify-content:space-between; gap:6px 12px; flex-wrap:wrap}
+.rowtop label{font-size:14px; color:var(--ink-2); font-weight:500; flex:1 1 9rem; min-width:0; overflow-wrap:anywhere}
+.val{display:flex; align-items:baseline; gap:4px; flex:0 0 auto; margin-left:auto}
+.val input[type=number]{
+  width:74px; text-align:right; background:transparent; color:var(--ink);
+  border:1px solid transparent; border-bottom-color:var(--hair);
+  font-family:"IBM Plex Mono",monospace; font-size:16px; font-weight:600;
+  font-variant-numeric:tabular-nums; padding:1px 4px;
+}
+.val input[type=number]:hover{border-bottom-color:var(--muted)}
+.val input[type=number]:focus{outline:none; border-bottom-color:var(--safe)}
+.val .u{font-family:"IBM Plex Mono",monospace; font-size:12px; color:var(--muted); width:1.6em}
+
+input[type=range]{-webkit-appearance:none; appearance:none; width:100%; height:18px;
+  background:transparent; cursor:pointer; margin:0}
+input[type=range]::-webkit-slider-runnable-track{height:3px; background:var(--hair); border-radius:2px}
+input[type=range]::-moz-range-track{height:3px; background:var(--hair); border-radius:2px}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none; width:16px; height:16px;
+  border-radius:50%; background:var(--safe); border:2px solid var(--surface); margin-top:-6.5px}
+input[type=range]::-moz-range-thumb{width:12px; height:12px; border-radius:50%;
+  background:var(--safe); border:2px solid var(--surface)}
+input[type=range]:focus-visible{outline:2px solid var(--line); outline-offset:3px; border-radius:3px}
+
+.seg{display:flex; flex-wrap:wrap; gap:5px}
+.seg button{font-family:"IBM Plex Mono",monospace; font-size:12.5px; font-weight:600;
+  padding:6px 12px; background:transparent; color:var(--muted);
+  border:1px solid var(--hair); cursor:pointer; border-radius:2px;
+  transition:color .12s,border-color .12s,background .12s}
+.seg button:hover{color:var(--ink); border-color:var(--muted)}
+.seg button[aria-pressed=true]{background:var(--safe); border-color:var(--safe); color:var(--ground)}
+.seg button:focus-visible{outline:2px solid var(--line); outline-offset:2px}
+
+.check{display:flex; align-items:center; gap:9px; font-size:14px; color:var(--ink-2); cursor:pointer}
+.check input{accent-color:var(--safe); width:15px; height:15px; cursor:pointer}
+
+/* ---------- results ---------- */
+.res{position:sticky; top:18px; display:flex; flex-direction:column; gap:14px}
+.hero{background:var(--surface); border:1px solid var(--hair); padding:22px 22px 24px;
+  display:flex; flex-direction:column; gap:4px}
+.hero .k{font-family:"IBM Plex Mono",monospace; font-size:11px; letter-spacing:.14em;
+  text-transform:uppercase; color:var(--muted)}
+.hero .big{font-family:"IBM Plex Mono",monospace; font-weight:600; font-size:clamp(46px,9vw,68px);
+  line-height:1.05; letter-spacing:-.02em; color:var(--safe); font-variant-numeric:tabular-nums}
+.hero .big.bad{color:var(--kill)}
+.hero .sub{font-size:13.5px; color:var(--muted)}
+
+.stats{display:grid; grid-template-columns:repeat(auto-fit,minmax(122px,1fr)); gap:1px; background:var(--hair-2)}
+.stats div{background:var(--surface); padding:13px 10px 14px}
+.stats .k{font-family:"IBM Plex Mono",monospace; font-size:10px; letter-spacing:.11em;
+  text-transform:uppercase; color:var(--muted)}
+.stats .v{font-family:"IBM Plex Mono",monospace; font-size:20px; font-weight:600;
+  color:var(--ink); margin-top:2px; font-variant-numeric:tabular-nums}
+.stats .v.warn{color:var(--line)} .stats .v.bad{color:var(--kill)}
+
+.chartbox{background:var(--surface); border:1px solid var(--hair-2); padding:14px 12px 10px}
+.chartbox .scroll{overflow-x:auto}
+svg{display:block; width:100%; height:auto; min-width:330px}
+
+.verdict{background:var(--surface); border:1px solid var(--hair-2);
+  border-left:3px solid var(--edge,var(--line)); padding:14px 16px; font-size:14px;
+  line-height:1.72; color:var(--ink-2)}
+.verdict b{color:var(--ink)}
+
+.busy{opacity:.45; transition:opacity .12s}
+footer{margin-top:30px; padding-top:20px; border-top:1px solid var(--hair-2)}
+.actions{display:flex; gap:8px; flex-wrap:wrap}
+.actions button{font-family:"IBM Plex Mono",monospace; font-size:12.5px; font-weight:600;
+  padding:8px 14px; background:transparent; color:var(--ink-2);
+  border:1px solid var(--hair); cursor:pointer; border-radius:2px}
+.actions button:hover{border-color:var(--muted); color:var(--ink)}
+.actions button:focus-visible{outline:2px solid var(--line); outline-offset:2px}
+</style>
+
+<div class="wrap">
+
+<header>
+  <div class="eyebrow">Monte Carlo · 即時運算</div>
+  <h1>斬殺線試算器</h1>
+  <p class="tag">在瀏覽器裡直接跑蒙地卡羅：每次拉動滑桿，會重新模擬數千個平行人生，逐年抽報酬、抽通膨、抽壽命，算出你最早幾歲能退休。</p>
+</header>
+
+<div class="layout">
+
+  <!-- ============ 控制 ============ -->
+  <div>
+    <details class="group" open>
+      <summary><h2>你的現況</h2></summary>
+      <div class="gbody">
+        <div id="g-basic"></div>
+        <label class="check"><input type="checkbox" id="mode"> 直接輸入年儲蓄（跳過薪資與稅的推算）</label>
+        <div id="g-income"></div>
+        <div id="g-save" hidden></div>
+      </div>
+    </details>
+
+    <details class="group" open>
+      <summary><h2>退休後的生活</h2></summary>
+      <div class="gbody">
+        <div id="g-spend"></div>
+        <p class="hint">支出底線是關鍵參數：市場大跌時你願意把生活壓到多低。底線越低，成功率越高——這是唯一一條你自己能移動的線。</p>
+      </div>
+    </details>
+
+    <details class="group" open>
+      <summary><h2>市場假設</h2></summary>
+      <div class="gbody">
+        <div id="g-market"></div>
+        <p class="hint" id="realNote"></p>
+      </div>
+    </details>
+
+    <details class="group">
+      <summary><h2>年金、長照與其他</h2></summary>
+      <div class="gbody">
+        <div id="g-other"></div>
+        <div class="row">
+          <div class="rowtop"><label>性別（只影響生命表）</label></div>
+          <div class="seg" id="segSex" role="group" aria-label="性別"></div>
+        </div>
+        <label class="check"><input type="checkbox" id="useLtc" checked> 納入長照風險（40% 機率，臨終前平均 4 年）</label>
+        <label class="check"><input type="checkbox" id="useSmile" checked> 納入退休支出微笑曲線</label>
+      </div>
+    </details>
+
+    <details class="group" open>
+      <summary><h2>要多有把握</h2></summary>
+      <div class="gbody">
+        <div class="seg" id="segConf" role="group" aria-label="成功率門檻"></div>
+        <p class="hint">成功率＝模擬中「死前沒把錢花光」的比例。從 95% 拉到 99%，需要的資產通常會多五成以上。</p>
+        <p class="hint" id="confWarn" hidden></p>
+      </div>
+    </details>
+
+    <div class="actions">
+      <button type="button" id="reset">回到預設值</button>
+      <button type="button" id="precise">高精度重算</button>
+    </div>
+  </div>
+
+  <!-- ============ 結果 ============ -->
+  <div class="res" id="res">
+    <div class="hero">
+      <div class="k">最早可退休年齡</div>
+      <div class="big" id="oAge">—</div>
+      <div class="sub" id="oAgeSub">　</div>
+    </div>
+
+    <div class="stats">
+      <div><div class="k">年儲蓄</div><div class="v" id="oSave">—</div></div>
+      <div><div class="k">儲蓄率</div><div class="v" id="oRate">—</div></div>
+      <div><div class="k">退休當天需要</div><div class="v" id="oNeed">—</div></div>
+      <div><div class="k">實質報酬</div><div class="v" id="oReal">—</div></div>
+    </div>
+
+    <div class="chartbox">
+      <div class="scroll"><svg id="chart" viewBox="0 0 560 300" role="img"
+        aria-label="所需資產與預估資產隨退休年齡變化的曲線"></svg></div>
+    </div>
+
+    <p class="verdict" id="verdict">拉動左邊的滑桿開始。</p>
+  </div>
+</div>
+
+<footer>
+  <p class="hint">所有金額為新台幣萬元，且都是<b>今日購買力</b>的實質金額——你不需要自己換算通膨。報酬率填<b>名目年化複利</b>（幾何平均），程式會自動扣通膨與波動拖累。薪資模式的稅額用台灣單身綜所稅粗估（免稅額＋標準扣除＋薪資扣除約 44.6 萬，勞健保以 5% 計），實際稅負依你的扣除額而異。<br><br>
+  模型未涵蓋：匯率與單一市場風險、政策變動、租金通膨、家庭變故、通膨與報酬的相關性。生命表用 Gompertz 近似。<b>這是一個模型的輸出，不是投資建議。</b></p>
+</footer>
+</div>
+
+<script>
+(function(){
+"use strict";
+
+/* ============================================================
+   1. 亂數：固定種子，拉滑桿時數字才不會亂跳
+   ============================================================ */
+function mulberry32(a){
+  return function(){
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    var t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+/* 標準常態 */
+function gaussFrom(rnd){
+  var u = 0, v = 0;
+  while (u === 0) u = rnd();
+  while (v === 0) v = rnd();
+  return Math.sqrt(-2 * Math.log(u)) * Math.cos(6.283185307179586 * v);
+}
+/* 肥尾衝擊池：Student-t(df=5) 標準化成變異數 1。
+   預先算好一池，模擬時只做索引，省掉每次 6 次常態抽樣。 */
+var TPOOL = (function(){
+  var n = 1 << 15, pool = new Float64Array(n), rnd = mulberry32(987654321), df = 5;
+  var scale = Math.sqrt((df - 2) / df);
+  for (var i = 0; i < n; i++){
+    var z = gaussFrom(rnd), chi = 0;
+    for (var k = 0; k < df; k++){ var g = gaussFrom(rnd); chi += g * g; }
+    pool[i] = (z / Math.sqrt(chi / df)) * scale;
+  }
+  return pool;
+})();
+var TMASK = TPOOL.length - 1;
+
+/* ============================================================
+   2. 生命表：Gompertz 近似，攤平成累積分布
+   ============================================================ */
+var MAX_AGE = 110;
+var GOMP = { M:[85, 9.5], F:[89, 9.0] };
+var lifeCache = {};
+function lifeTable(startAge, sex){
+  var key = startAge + sex;
+  if (lifeCache[key]) return lifeCache[key];
+  var p = GOMP[sex] || GOMP.M, M = p[0], b = p[1];
+  var ages = [], cdf = [], surv = 1, acc = 0;
+  for (var a = startAge; a <= MAX_AGE; a++){
+    var q = 1 - Math.exp(-(Math.exp((a + 1 - M) / b) - Math.exp((a - M) / b)));
+    acc += surv * q; surv *= (1 - q);
+    ages.push(a); cdf.push(acc);
+  }
+  cdf[cdf.length - 1] = 1;
+  return (lifeCache[key] = { ages: ages, cdf: cdf });
+}
+function sampleDeath(lt, u){
+  var lo = 0, hi = lt.cdf.length - 1;
+  while (lo < hi){ var mid = (lo + hi) >> 1; if (lt.cdf[mid] < u) lo = mid + 1; else hi = mid; }
+  return lt.ages[lo];
+}
+
+/* ============================================================
+   3. 模擬引擎（對應 Python 版 DieMoney3.simulate）
+   ============================================================ */
+function smile(t){
+  var f = 1 - 0.014 * t + 0.00075 * t * t;
+  return f < 0.78 ? 0.78 : (f > 1.12 ? 1.12 : f);
+}
+
+/* caps: 純量或 Float64Array（每個情境不同起始資本，用來一次掃出 success 曲線） */
+function runSim(P, retireAge, startAge, n, caps, seed){
+  var rnd = mulberry32(seed);
+  var lt = lifeTable(startAge, P.sex);
+  var ok = new Uint8Array(n);
+  var pathSum = P.wantPath ? new Float64Array(MAX_AGE + 2) : null;
+  var pathN   = P.wantPath ? new Float64Array(MAX_AGE + 2) : null;
+
+  var sdP    = P.sd / 100;
+  var arithB = P.cagr / 100 + sdP * sdP / 2;      // 幾何 -> 算術：補回波動拖累
+  var drag   = P.drag / 100;
+  var inflM  = P.infl / 100;
+  var floorR = P.spend > 0 ? Math.min(1, P.floor / P.spend) : 1;
+  var arr    = (typeof caps !== "number");
+
+  for (var i = 0; i < n; i++){
+    var port  = arr ? caps[i] : caps;
+    var death = sampleDeath(lt, rnd());
+    if (death <= retireAge) death = retireAge + 1;
+
+    /* 長照發生在生命末期 */
+    var ltcStart = Infinity;
+    if (P.ltc && rnd() < 0.40){
+      var dur = -4 * Math.log(1 - rnd());
+      if (dur < 1) dur = 1; if (dur > 15) dur = 15;
+      ltcStart = death - dur;
+    }
+    /* 參數不確定性：連「長期平均報酬」本身都是隨機變數 */
+    var mu = arithB + 0.015 * gaussFrom(rnd);
+
+    var guard = 1, baseWr = 0, alive = true;
+
+    for (var age = startAge; age < death; age++){
+      var cash;
+      if (age < retireAge){
+        cash = -P.save;
+      } else {
+        var base = P.spend * (P.smile ? smile(age - retireAge) : 1);
+        if (port > 0){
+          var wr = base / port;
+          if (baseWr === 0) baseWr = wr;
+          if (wr > baseWr * 1.2) guard *= 0.9;
+          else if (wr < baseWr * 0.8) guard *= 1.1;
+          if (guard < floorR) guard = floorR;
+          if (guard > 1.15) guard = 1.15;
+        }
+        cash = base * guard;
+        if (age >= ltcStart) cash += P.ltcCost;
+        if (age >= P.penAge){
+          cash -= P.penAmt / Math.pow(1 + inflM, age - P.penAge);  // 年金不隨物價調整
+        }
+      }
+
+      port -= cash;
+      if (port < 0){ alive = false; break; }
+
+      var z    = TPOOL[(rnd() * TMASK) | 0];
+      var nom  = mu + sdP * z;
+      if (nom < -0.95) nom = -0.95;
+      var infl = inflM + 0.012 * gaussFrom(rnd);
+      if (infl < -0.5) infl = -0.5;
+      port *= 1 + ((1 + nom) / (1 + infl) - 1 - drag);
+      if (port < 0){ alive = false; break; }
+
+      if (pathSum){ pathSum[age + 1] += port; pathN[age + 1] += 1; }
+    }
+    ok[i] = alive ? 1 : 0;
+  }
+
+  var res = { ok: ok, rate: 0 };
+  var c = 0; for (var j = 0; j < n; j++) c += ok[j];
+  res.rate = c / n;
+  if (pathSum){
+    res.path = [];
+    for (var a2 = startAge; a2 <= MAX_AGE; a2++){
+      if (pathN[a2] > 0) res.path.push([a2, pathSum[a2] / pathN[a2]]);
+    }
+  }
+  return res;
+}
+
+/* 一次模擬掃出整條 success(起始資本) 曲線 —— 所有成功率共用 */
+var LEVELS = (function(){
+  var n = 26, a = Math.log(100), b = Math.log(60000), out = new Float64Array(n);
+  for (var i = 0; i < n; i++) out[i] = Math.exp(a + (b - a) * i / (n - 1));
+  return out;
+})();
+
+function neededAt(P, retireAge, target, per){
+  /* 成功率曲線在 99% 附近幾乎水平，門檻反查對雜訊極敏感 ->
+     越接近 1 就用越多樣本。0.90 x1、0.95 x2、0.99 x4。 */
+  per = Math.round((per || 700) * Math.min(4, 0.1 / Math.max(1e-4, 1 - target)));
+  var n = LEVELS.length * per, caps = new Float64Array(n);
+  for (var i = 0; i < LEVELS.length; i++)
+    for (var j = 0; j < per; j++) caps[i * per + j] = LEVELS[i];
+
+  var r = runSim(P, retireAge, retireAge, n, caps, 20260828 + retireAge);
+  var rate = new Float64Array(LEVELS.length), best = 0;
+  for (var k = 0; k < LEVELS.length; k++){
+    var c = 0; for (var m = 0; m < per; m++) c += r.ok[k * per + m];
+    var v = c / per; if (v < best) v = best; else best = v;   // 強制單調
+    rate[k] = v;
+  }
+  if (rate[rate.length - 1] < target) return null;
+  if (rate[0] >= target) return LEVELS[0];
+  for (var q = 0; q < LEVELS.length - 1; q++){
+    if (rate[q] < target && rate[q + 1] >= target){
+      var f = (target - rate[q]) / (rate[q + 1] - rate[q] || 1);
+      return Math.exp(Math.log(LEVELS[q]) + f * (Math.log(LEVELS[q + 1]) - Math.log(LEVELS[q])));
+    }
+  }
+  return LEVELS[LEVELS.length - 1];
+}
+
+/* 最早可退休年齡：從現在整段模擬，累積期的壞運氣也算進去 */
+function earliest(P, target, trials){
+  trials = trials || 3000;
+  var lo = P.age + 1, hi = 75;
+  if (runSim(P, hi, P.age, trials, P.capital, 424242).rate < target) return null;
+  while (lo < hi){
+    var mid = (lo + hi) >> 1;
+    if (runSim(P, mid, P.age, trials, P.capital, 424242).rate >= target) hi = mid;
+    else lo = mid + 1;
+  }
+  return lo;
+}
+
+/* ============================================================
+   4. 稅（台灣單身粗估）
+   ============================================================ */
+function tax(income){
+  var net = Math.max(0, income - 44.6), t = 0, prev = 0;
+  var br = [[59,.05],[133,.12],[266,.20],[498,.30],[1e9,.40]];
+  for (var i = 0; i < br.length; i++){
+    if (net <= prev) break;
+    t += (Math.min(net, br[i][0]) - prev) * br[i][1];
+    prev = br[i][0];
+  }
+  return t;
+}
+function afterTax(monthly){ var g = monthly * 12; return g - tax(g) - g * 0.05; }
+
+/* ============================================================
+   5. 控制項
+   ============================================================ */
+var SPEC = {
+  basic:  [["age","目前年齡",20,60,1,30,"歲"],
+           ["capital","目前可投資資產（不含自住房）",0,6000,10,300,"萬"]],
+  income: [["income","月均收入（年總收入÷12，含年終）",0,60,.5,6,"萬"],
+           ["cost","每月生活費（房租、伙食、交通全含）",0.5,25,.5,2.5,"萬"]],
+  save:   [["save","年儲蓄",0,500,5,40,"萬"]],
+  spend:  [["spend","退休後年支出目標",12,400,2,80,"萬"],
+           ["floor","支出底線（大跌時砍到）",6,300,2,36,"萬"]],
+  market: [["cagr","名目年化報酬（幾何平均）",0,30,.5,4.5,"%"],
+           ["sd","年化波動",2,40,.5,17.6,"%"],
+           ["infl","通膨",0,6,.1,2,"%"],
+           ["drag","費用與稅的年化拖累",0,3,.05,.15,"%"]],
+  other:  [["penAge","年金開始年齡",55,70,1,65,"歲"],
+           ["penAmt","年金金額（每年，不隨物價調整）",0,80,1,20,"萬"],
+           ["ltcCost","長照期間額外年支出",0,150,5,60,"萬"]]
+};
+var V = {}, EL = {};
+
+function buildGroup(host, rows){
+  rows.forEach(function(r){
+    var id = r[0];
+    V[id] = r[5];
+    var wrap = document.createElement("div"); wrap.className = "row";
+    wrap.innerHTML =
+      '<div class="rowtop"><label for="s-' + id + '">' + r[1] + '</label>' +
+      '<span class="val"><input type="number" id="n-' + id + '" min="' + r[2] + '" max="' + r[3] +
+      '" step="' + r[4] + '" value="' + r[5] + '" aria-label="' + r[1] + '">' +
+      '<span class="u">' + r[6] + '</span></span></div>' +
+      '<input type="range" id="s-' + id + '" min="' + r[2] + '" max="' + r[3] +
+      '" step="' + r[4] + '" value="' + r[5] + '" aria-label="' + r[1] + '">';
+    host.appendChild(wrap);
+    var s = wrap.querySelector("#s-" + id), nb = wrap.querySelector("#n-" + id);
+    EL[id] = { s: s, n: nb, def: r[5], min: r[2], max: r[3] };
+    s.addEventListener("input", function(){ nb.value = s.value; V[id] = +s.value; schedule(); });
+    nb.addEventListener("input", function(){
+      var v = +nb.value; if (isNaN(v)) return;
+      v = Math.max(r[2], Math.min(r[3], v));
+      s.value = v; V[id] = v; schedule();
+    });
+  });
+}
+buildGroup(document.getElementById("g-basic"),  SPEC.basic);
+buildGroup(document.getElementById("g-income"), SPEC.income);
+buildGroup(document.getElementById("g-save"),   SPEC.save);
+buildGroup(document.getElementById("g-spend"),  SPEC.spend);
+buildGroup(document.getElementById("g-market"), SPEC.market);
+buildGroup(document.getElementById("g-other"),  SPEC.other);
+
+var conf = 0.90, sex = "M", directSave = false;
+
+function buildSeg(host, opts, cur, cb){
+  opts.forEach(function(o){
+    var b = document.createElement("button");
+    b.type = "button"; b.textContent = o[1];
+    b.setAttribute("aria-pressed", o[0] === cur ? "true" : "false");
+    b.addEventListener("click", function(){
+      Array.prototype.forEach.call(host.children, function(c){ c.setAttribute("aria-pressed","false"); });
+      b.setAttribute("aria-pressed","true"); cb(o[0]); schedule();
+    });
+    host.appendChild(b);
+  });
+}
+buildSeg(document.getElementById("segConf"),
+  [[0.80,"80%"],[0.90,"90%"],[0.95,"95%"],[0.99,"99%"]], conf, function(v){ conf = v; });
+buildSeg(document.getElementById("segSex"), [["M","男"],["F","女"]], sex, function(v){ sex = v; });
+
+document.getElementById("mode").addEventListener("change", function(e){
+  directSave = e.target.checked;
+  document.getElementById("g-income").hidden = directSave;
+  document.getElementById("g-save").hidden = !directSave;
+  schedule();
+});
+["useLtc","useSmile"].forEach(function(id){
+  document.getElementById(id).addEventListener("change", schedule);
+});
+document.getElementById("reset").addEventListener("click", function(){
+  Object.keys(EL).forEach(function(k){ EL[k].s.value = EL[k].n.value = EL[k].def; V[k] = EL[k].def; });
+  schedule();
+});
+document.getElementById("precise").addEventListener("click", function(){ compute(true); });
+
+/* ============================================================
+   6. 輸出
+   ============================================================ */
+var $ = function(id){ return document.getElementById(id); };
+var timer = null;
+function schedule(){
+  $("res").classList.add("busy");
+  clearTimeout(timer);
+  timer = setTimeout(function(){ compute(false); }, 130);
+}
+
+function params(){
+  var save = directSave ? V.save : Math.max(0, afterTax(V.income) - V.cost * 12);
+  return {
+    age: Math.round(V.age), capital: V.capital, save: save,
+    spend: V.spend, floor: Math.min(V.floor, V.spend),
+    cagr: V.cagr, sd: V.sd, infl: V.infl, drag: V.drag,
+    penAge: Math.round(V.penAge), penAmt: V.penAmt,
+    ltc: $("useLtc").checked, ltcCost: V.ltcCost,
+    smile: $("useSmile").checked, sex: sex, wantPath: false
+  };
+}
+function fmt(x){ return Math.round(x).toLocaleString("en-US"); }
+
+function compute(precise){
+  var P = params();
+  var trials = precise ? 9000 : 3000;
+  var per    = precise ? 1800 : 700;
+
+  var real = ((1 + P.cagr / 100) / (1 + P.infl / 100) - 1) * 100 - P.drag;
+  $("oReal").textContent = real.toFixed(2) + "%";
+  $("oReal").className = "v" + (real <= 0 ? " bad" : (real < 1.5 ? " warn" : ""));
+  $("realNote").textContent =
+    "扣掉通膨與費用後的實質年化報酬約 " + real.toFixed(2) + "%。實質報酬 0 以下，代表你的錢完全被通膨吃掉。";
+
+  var netInc = directSave ? null : afterTax(V.income);
+  $("oSave").textContent = fmt(P.save) + " 萬";
+  $("oSave").className = "v" + (P.save <= 0 ? " bad" : "");
+  if (netInc && netInc > 0){
+    var rate = P.save / netInc * 100;
+    $("oRate").textContent = Math.round(rate) + "%";
+    $("oRate").className = "v" + (rate < 20 ? " bad" : (rate < 40 ? " warn" : ""));
+  } else { $("oRate").textContent = "—"; $("oRate").className = "v"; }
+
+  var age = earliest(P, conf, trials);
+  var needAtAge = age ? neededAt(P, age, conf, per) : null;
+
+  if (age){
+    $("oAge").textContent = age + " 歲";
+    $("oAge").className = "big";
+    $("oAgeSub").textContent = "距離現在 " + (age - P.age) + " 年　·　成功率 " +
+      Math.round(conf * 100) + "%　·　每年花 " + fmt(P.spend) + " 萬";
+  } else {
+    $("oAge").textContent = "75+";
+    $("oAge").className = "big bad";
+    $("oAgeSub").textContent = "以目前的儲蓄與報酬，75 歲前達不到這個成功率";
+  }
+  $("oNeed").textContent = needAtAge ? (conf >= 0.95 ? "≈" : "") + fmt(needAtAge) + " 萬" : "—";
+  var cw = $("confWarn");
+  if (conf >= 0.95){
+    cw.hidden = false;
+    cw.textContent = "注意：在 " + Math.round(conf * 100) +
+      "% 這種極端門檻，成功率曲線幾乎水平，「退休當天需要」的反查誤差可能達 ±30%，" +
+      "所以標了 ≈。最早退休年齡不受影響——那是對年齡二分搜尋，條件良好。";
+  } else { cw.hidden = true; }
+
+  drawChart(P, age, needAtAge, per);
+  verdict(P, age, netInc);
+  $("res").classList.remove("busy");
+}
+
+function verdict(P, age, netInc){
+  var v, edge = "var(--safe)";
+  var yearsCost = P.spend;
+  if (!age){
+    edge = "var(--kill)";
+    v = "<b>在斬殺區內。</b>以每年花 " + fmt(P.spend) + " 萬的目標，這個儲蓄與報酬水準追不上。" +
+        "先把「支出底線」壓低，或降低目標支出——那比追報酬率快得多。";
+  } else if (P.save <= 0){
+    edge = "var(--kill)";
+    v = "<b>存不下錢。</b>生活費已經吃掉全部稅後收入，資產只能靠報酬自己長。";
+  } else if (P.save < P.spend * 0.25){
+    edge = "var(--line)";
+    v = "<b>儲蓄相對目標偏低。</b>年儲蓄 " + fmt(P.save) + " 萬，但退休後想每年花 " + fmt(P.spend) +
+        " 萬。要嘛拉高儲蓄，要嘛把目標降到現實範圍。";
+  } else if (P.floor / P.spend > 0.8){
+    edge = "var(--line)";
+    v = "<b>底線幾乎等於目標，等於沒有護欄。</b>市場大跌時你砍不動支出，" +
+        "成功率會比有彈性的人低很多。試著把「支出底線」往下拉，看退休年齡怎麼變。";
+  } else {
+    v = "<b>" + age + " 歲可以退休</b>，前提是你接受大跌時把年支出壓到 " + fmt(P.floor) +
+        " 萬。護欄是這個模型裡最便宜的安全邊際——它不用你多存一毛錢。";
+  }
+  $("verdict").innerHTML = v;
+  $("verdict").style.setProperty("--edge", edge);
+}
+
+/* ============================================================
+   7. 圖：所需資產（實線）vs 你的資產（虛線）
+   ============================================================ */
+function drawChart(P, answer, needAtAnswer, per){
+  var W = 560, H = 300, L = 54, R = 14, T = 16, B = 40;
+  var a0 = P.age + 2, a1 = 74;
+  var ages = [], k;
+  for (k = 0; k < 6; k++) ages.push(Math.round(a0 + (a1 - a0) * k / 5));
+
+  var need = ages.map(function(a){ return neededAt(P, a, conf, 300); });
+
+  var PP = params(); PP.wantPath = true;
+  var path = runSim(PP, 999, P.age, 1500, P.capital, 555111).path || [];
+  path = path.filter(function(p){ return p[0] >= a0 - 2 && p[0] <= a1 + 1; });
+
+  var vals = need.filter(Boolean).concat(path.map(function(p){ return p[1]; })).filter(function(v){ return v > 0; });
+  if (!vals.length){ document.getElementById("chart").innerHTML = ""; return; }
+  var lo = Math.max(50, Math.min.apply(null, vals) * 0.6);
+  var hi = Math.min(200000, Math.max.apply(null, vals) * 1.5);
+
+  var X = function(a){ return L + (a - a0) / (a1 - a0) * (W - L - R); };
+  var Y = function(v){
+    var t = (Math.log(Math.max(v, lo)) - Math.log(lo)) / (Math.log(hi) - Math.log(lo));
+    return H - B - t * (H - T - B);
+  };
+
+  var s = "", ticks = [100, 500, 1000, 2000, 5000, 10000, 30000].filter(function(v){ return v >= lo && v <= hi; });
+  ticks.forEach(function(v){
+    s += '<line x1="' + L + '" y1="' + Y(v).toFixed(1) + '" x2="' + (W - R) + '" y2="' + Y(v).toFixed(1) +
+         '" stroke="var(--hair-2)" stroke-width="1"/>' +
+         '<text x="' + (L - 7) + '" y="' + (Y(v) + 3.5).toFixed(1) + '" text-anchor="end" ' +
+         'font-family="IBM Plex Mono,monospace" font-size="9.5" fill="var(--muted)">' + v.toLocaleString("en-US") + '</text>';
+  });
+  ages.forEach(function(a){
+    s += '<text x="' + X(a).toFixed(1) + '" y="' + (H - B + 17) + '" text-anchor="middle" ' +
+         'font-family="IBM Plex Mono,monospace" font-size="9.5" fill="var(--muted)">' + a + '</text>';
+  });
+  s += '<text x="' + ((L + W - R) / 2) + '" y="' + (H - 5) + '" text-anchor="middle" ' +
+       'font-family="IBM Plex Mono,monospace" font-size="9.5" fill="var(--muted)">退休年齡</text>';
+
+  var pts = [];
+  ages.forEach(function(a, i){ if (need[i]) pts.push(X(a).toFixed(1) + "," + Y(need[i]).toFixed(1)); });
+  if (pts.length > 1)
+    s += '<polyline points="' + pts.join(" ") + '" fill="none" stroke="var(--line)" stroke-width="2.2" stroke-linejoin="round"/>';
+
+  var wp = path.map(function(p){ return X(p[0]).toFixed(1) + "," + Y(p[1]).toFixed(1); });
+  if (wp.length > 1)
+    s += '<polyline points="' + wp.join(" ") + '" fill="none" stroke="var(--safe)" stroke-width="2" ' +
+         'stroke-dasharray="5 4" stroke-linejoin="round"/>';
+
+  if (answer && answer >= a0 && answer <= a1){
+    var x = X(answer);
+    s += '<line x1="' + x.toFixed(1) + '" y1="' + T + '" x2="' + x.toFixed(1) + '" y2="' + (H - B) +
+         '" stroke="var(--kill)" stroke-width="1.4" stroke-dasharray="3 3"/>';
+    var anchor = x > W - 110 ? "end" : "start", dx = x > W - 110 ? -7 : 7;
+    s += '<text x="' + (x + dx).toFixed(1) + '" y="' + (T + 12) + '" text-anchor="' + anchor +
+         '" font-family="IBM Plex Mono,monospace" font-size="11" font-weight="600" fill="var(--kill)">' +
+         answer + ' 歲</text>';
+    if (needAtAnswer)
+      s += '<circle cx="' + x.toFixed(1) + '" cy="' + Y(needAtAnswer).toFixed(1) + '" r="4" fill="var(--kill)"/>';
+  }
+
+  s += '<text x="' + (L + 6) + '" y="' + (T + 12) + '" font-family="IBM Plex Mono,monospace" ' +
+       'font-size="10" font-weight="600" fill="var(--line)">實線：所需資產</text>' +
+       '<text x="' + (L + 6) + '" y="' + (T + 26) + '" font-family="IBM Plex Mono,monospace" ' +
+       'font-size="10" font-weight="600" fill="var(--safe)">虛線：你的資產（中位數）</text>';
+
+  document.getElementById("chart").innerHTML = s;
+}
+
+compute(false);
+
+/* 對外暴露引擎，方便和 Python 版做數值對照 */
+window.KL = { runSim: runSim, earliest: earliest, neededAt: neededAt, params: params,
+              setConf: function(c){ conf = c; } };
+})();
+</script>
